@@ -4,6 +4,7 @@ Comparison of all the classification models (Diabetes Risk Prediction).
 Generates the figures and tables that compare the classifiers and saves them in Final_Results/:
 
   Tables (CSV)
+    models.csv                     feature set and hyperparameters of every model
     cv_runs.csv                    every metric for every model in every cross-validation run (5 folds x 3 repeats)
     cv_summary.csv                 mean, std, median and IQR of each metric over the 15 runs
     holdout_metrics.csv            metrics on the validation and on the test set
@@ -17,12 +18,18 @@ Generates the figures and tables that compare the classifiers and saves them in 
     test_roc_curves                one-vs-rest ROC curve of every class, one panel per model (test set)
     test_sensitivity_per_class     sensitivity of each class on the test set
 
-The pipeline is the same as in AC_project.ipynb: 70/15/15 stratified split, preprocessing, Kruskal-Wallis
-feature selection (10 features, redundant ones removed) and normalization, all fitted only on the training
-part of each fold (no data leakage). The hyperparameters were tuned in the notebook with the
-cross-validation F1 score; if you tune a model again, update MODELS below.
+The pipeline is the same as in AC_project.ipynb: 70/15/15 stratified split, preprocessing, feature
+selection / reduction and normalization, all fitted only on the training part of each fold (no data leakage).
 
-To add a model, add one line to MODELS. It only needs fit, predict and
+Feature set of each model (chosen in the notebook, section "Impact of feature selection and reduction"):
+  KW   the 10 features selected with Kruskal-Wallis (redundant ones removed) - used by most models
+  LDA  the 2 LDA components computed from all the features - used only where it improved the cross-validation
+       F1 by clearly more than one standard deviation (> 0.015): kNN, Euclidean MDC and Decision Tree
+The hyperparameters were tuned in the notebook with the cross-validation F1 score, for the feature set used;
+if you tune a model again, update MODEL_SPECS below. The feature set is shown in the name of every model and in
+models.csv.
+
+To add a model, add one line to MODEL_SPECS. It only needs fit, predict and
 predict_proba.
 
 Usage:  python compare_models.py
@@ -45,6 +52,7 @@ import seaborn as sns
 from scipy.stats import kruskal
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.compose import ColumnTransformer
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.ensemble import AdaBoostClassifier, RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import (confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score,
@@ -235,21 +243,35 @@ class SVM(SVC):
 # Models to compare (hyperparameters tuned in AC_project.ipynb with the cross-validation F1)
 # =============================================================================================
 
-MODELS = {
-    'Euclidean MDC':        lambda: EuclideanMDC(),
-    'Mahalanobis MDC':      lambda: MahalanobisMDC(pooled=True),
-    'Fisher LDA':           lambda: FisherLDAOneVsRest(),
-    'Bayes (Gaussian)':     lambda: GaussianBayes(pooled=False, priors='prevalence'),
-    'kNN (k = 21)':         lambda: KNeighborsClassifier(n_neighbors=21),
-    'Linear SVM':           lambda: SVM(kernel='linear', C=2.0 ** -8, class_weight='balanced', cache_size=1000),
-    'RBF SVM':              lambda: SVM(kernel='rbf', C=2.0 ** 6, gamma=2.0 ** -13, class_weight='balanced',
-                                        cache_size=1000),
-    'Decision Tree':        lambda: DecisionTreeClassifier(criterion='gini', max_depth=6, random_state=SEED),
-    'Random Forest':      lambda: RandomForestClassifier(n_estimators=100, max_depth=8, max_features=5,
-                                                       random_state=SEED, n_jobs=-1),
-    'AdaBoost':           lambda: AdaBoostClassifier(DecisionTreeClassifier(max_depth=3), n_estimators=200,
-                                                   learning_rate=0.1, random_state=SEED),
+FEATURE_SETS = {'kw': 'KW', 'lda': 'LDA'}
+FEATURE_SET_NAMES = {'kw': '10 features selected with Kruskal-Wallis',
+                     'lda': '2 LDA components (from all the features)'}
+
+# name: (feature set, hyperparameters as text, function that creates the model)
+MODEL_SPECS = {
+    'Euclidean MDC':    ('lda', '-', lambda: EuclideanMDC()),
+    'Mahalanobis MDC':  ('kw', 'pooled covariance', lambda: MahalanobisMDC(pooled=True)),
+    'Fisher LDA':       ('kw', '-', lambda: FisherLDAOneVsRest()),
+    'Bayes':            ('kw', 'covariance per class, priors = prevalence',
+                         lambda: GaussianBayes(pooled=False, priors='prevalence')),
+    'kNN':              ('lda', 'k = 151', lambda: KNeighborsClassifier(n_neighbors=151)),
+    'Linear SVM':       ('kw', 'C = 2^-8, balanced', lambda: SVM(kernel='linear', C=2.0 ** -8,
+                                                                 class_weight='balanced', cache_size=1000)),
+    'RBF SVM':          ('kw', 'C = 2^6, gamma = 2^-13, balanced',
+                         lambda: SVM(kernel='rbf', C=2.0 ** 6, gamma=2.0 ** -13, class_weight='balanced',
+                                     cache_size=1000)),
+    'Decision Tree':    ('lda', 'gini, max_depth = 2',
+                         lambda: DecisionTreeClassifier(criterion='gini', max_depth=2, random_state=SEED)),
+    'Random Forest':    ('kw', '100 trees, max_depth = 8, max_features = 5',
+                         lambda: RandomForestClassifier(n_estimators=100, max_depth=8, max_features=5,
+                                                        random_state=SEED, n_jobs=-1)),
+    'AdaBoost':         ('kw', '200 learners of depth 3, learning rate = 0.1',
+                         lambda: AdaBoostClassifier(DecisionTreeClassifier(max_depth=3), n_estimators=200,
+                                                    learning_rate=0.1, random_state=SEED)),
 }
+
+# The name shown in the figures and tables includes the feature set, e.g. 'kNN (LDA)'
+MODELS = {f'{name} ({FEATURE_SETS[fs]})': (fs, make_model) for name, (fs, _, make_model) in MODEL_SPECS.items()}
 
 
 # =============================================================================================
@@ -289,13 +311,26 @@ def select_features(X, y):
     return list(scores.loc[kept].nlargest(N_FEATURES, 'H').index)
 
 
-def prepare(X_fit, y_fit, *others):
-    """Fit preprocessing, feature selection and normalization on X_fit and apply them to every set."""
+def prepare(X_fit, y_fit, *others, feature_set='kw'):
+    """
+    Fit preprocessing, feature selection / reduction and normalization on X_fit and apply them to every set.
+    'kw'  -> the 10 features selected with Kruskal-Wallis
+    'lda' -> LDA on all the features (2 components)
+    """
     prep = make_preprocessor().fit(X_fit)
     Xp_fit = prep.transform(X_fit)
-    cols = select_features(Xp_fit, y_fit)
+    if feature_set == 'kw':
+        cols = select_features(Xp_fit, y_fit)
+    else:
+        # one one-hot column per nominal feature is redundant (they sum to 1), so it is dropped
+        redundant = [next(c for c in Xp_fit.columns if c.startswith(f + '_')) for f in NOMINAL_COLS]
+        cols = [c for c in Xp_fit.columns if c not in redundant]
     norm = StandardScaler().fit(Xp_fit[cols])
-    return [norm.transform(Xp_fit[cols])] + [norm.transform(prep.transform(X)[cols]) for X in others]
+    sets = [norm.transform(Xp_fit[cols])] + [norm.transform(prep.transform(X)[cols]) for X in others]
+    if feature_set == 'lda':
+        lda = LinearDiscriminantAnalysis(n_components=2).fit(sets[0], y_fit)
+        sets = [lda.transform(X) for X in sets]
+    return sets
 
 
 def compute_metrics(y_true, y_pred, y_proba, classes):
@@ -323,12 +358,12 @@ def load_data():
     return X_train, y_train, X_val, y_val, X_test, y_test
 
 
-def make_cv_folds(X_train, y_train):
-    """The 15 folds, already prepared (computed once and reused by every model)."""
+def make_cv_folds(X_train, y_train, feature_set):
+    """The 15 folds of one feature set, already prepared (computed once and reused by every model)."""
     folds = RepeatedStratifiedKFold(n_splits=N_SPLITS, n_repeats=N_REPEATS, random_state=SEED)
     prepared = []
     for tr, te in folds.split(X_train, y_train):
-        X_tr, X_te = prepare(X_train.iloc[tr], y_train.iloc[tr], X_train.iloc[te])
+        X_tr, X_te = prepare(X_train.iloc[tr], y_train.iloc[tr], X_train.iloc[te], feature_set=feature_set)
         prepared.append((X_tr, y_train.iloc[tr], X_te, y_train.iloc[te]))
     return prepared
 
@@ -339,9 +374,9 @@ def make_cv_folds(X_train, y_train):
 
 def run_cross_validation(cv_folds):
     rows = []
-    for name, make_model in MODELS.items():
+    for name, (feature_set, make_model) in MODELS.items():
         start = time.time()
-        for run, (X_tr, y_tr, X_te, y_te) in enumerate(cv_folds, start=1):
+        for run, (X_tr, y_tr, X_te, y_te) in enumerate(cv_folds[feature_set], start=1):
             model = make_model().fit(X_tr, y_tr)
             scores = compute_metrics(y_te, model.predict(X_te), model.predict_proba(X_te), model.classes_)
             rows.append({'model': name, 'run': run, **scores})
@@ -349,11 +384,13 @@ def run_cross_validation(cv_folds):
     return pd.DataFrame(rows)
 
 
-def run_holdout(X_train_sel, y_train, sets):
+def run_holdout(prepared, y_train, y_sets):
     """Train on the whole training set and evaluate on the validation and test sets."""
     rows, predictions = [], {}
-    for name, make_model in MODELS.items():
-        model = make_model().fit(X_train_sel, y_train)
+    for name, (feature_set, make_model) in MODELS.items():
+        X_train_fs, X_val_fs, X_test_fs = prepared[feature_set]
+        model = make_model().fit(X_train_fs, y_train)
+        sets = {'Validation': (X_val_fs, y_sets['Validation']), 'Test': (X_test_fs, y_sets['Test'])}
         for split, (X, y) in sets.items():
             pred, proba = model.predict(X), model.predict_proba(X)
             rows.append({'model': name, 'set': split, **compute_metrics(y, pred, proba, model.classes_)})
@@ -374,6 +411,9 @@ def summarize_cv(cv_runs):
 # =============================================================================================
 
 def save_tables(cv_runs, summary, holdout, sens_per_class):
+    pd.DataFrame([{'model': f'{name} ({FEATURE_SETS[fs]})', 'feature_set': FEATURE_SET_NAMES[fs],
+                   'hyperparameters': params} for name, (fs, params, _) in MODEL_SPECS.items()]
+                 ).to_csv(os.path.join(OUT_DIR, 'models.csv'), index=False)
     cv_runs.to_csv(os.path.join(OUT_DIR, 'cv_runs.csv'), index=False)
 
     flat = summary.copy()
@@ -535,8 +575,8 @@ def main():
     X_train, y_train, X_val, y_val, X_test, y_test = load_data()
     print(f'Train {len(X_train)} | Validation {len(X_val)} | Test {len(X_test)}')
 
-    print(f'Preparing the {N_SPLITS * N_REPEATS} cross-validation folds...')
-    cv_folds = make_cv_folds(X_train, y_train)
+    print(f'Preparing the {N_SPLITS * N_REPEATS} cross-validation folds for each feature set...')
+    cv_folds = {fs: make_cv_folds(X_train, y_train, fs) for fs in FEATURE_SETS}
 
     print('Cross-validation:')
     cv_runs = run_cross_validation(cv_folds)
@@ -544,9 +584,8 @@ def main():
     model_order = list(summary.index)          # sorted by mean CV F1 in every figure
 
     print('Training on the whole training set and evaluating on validation and test...')
-    X_train_sel, X_val_sel, X_test_sel = prepare(X_train, y_train, X_val, X_test)
-    holdout, predictions = run_holdout(X_train_sel, y_train,
-                                       {'Validation': (X_val_sel, y_val), 'Test': (X_test_sel, y_test)})
+    prepared = {fs: prepare(X_train, y_train, X_val, X_test, feature_set=fs) for fs in FEATURE_SETS}
+    holdout, predictions = run_holdout(prepared, y_train, {'Validation': y_val, 'Test': y_test})
 
     sens_per_class = pd.DataFrame({name: recall_score(y_test, predictions[name, 'Test'][0], labels=ORDER,
                                                       average=None) for name in model_order}, index=ORDER).T

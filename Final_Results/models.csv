@@ -1,0 +1,11 @@
+model,feature_set,hyperparameters
+Euclidean MDC (LDA),2 LDA components (from all the features),-
+Mahalanobis MDC (KW),10 features selected with Kruskal-Wallis,pooled covariance
+Fisher LDA (KW),10 features selected with Kruskal-Wallis,-
+Bayes (KW),10 features selected with Kruskal-Wallis,"covariance per class, priors = prevalence"
+kNN (LDA),2 LDA components (from all the features),k = 151
+Linear SVM (KW),10 features selected with Kruskal-Wallis,"C = 2^-8, balanced"
+RBF SVM (KW),10 features selected with Kruskal-Wallis,"C = 2^6, gamma = 2^-13, balanced"
+Decision Tree (LDA),2 LDA components (from all the features),"gini, max_depth = 2"
+Random Forest (KW),10 features selected with Kruskal-Wallis,"100 trees, max_depth = 8, max_features = 5"
+AdaBoost (KW),10 features selected with Kruskal-Wallis,"200 learners of depth 3, learning rate = 0.1"
