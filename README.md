@@ -17,3 +17,8 @@
    ```
 
    The figures and tables are saved in `Final_Results/`.
+
+
+## Generative AI Disclosure
+
+Generative AI tools were used during the development of this project to support both programming and report writing. In the programming component, AI agents were used to optimize and automate implementations, review code, help identify bugs or errors, and suggest possible corrections. In the report, AI was used to improve grammar, clarity, phrasing, keep the report in line with its format and summarize our ideas. All ideas, methodological decisions, analyses, interpretations, and conclusions presented in this project were made by the authors. The authors reviewed and validated all AI-assisted outputs and take full responsibility for the final content
