@@ -3,5 +3,5 @@ matplotlib
 seaborn
 numpy
 scikit-learn
-nbformat
+jupyter
 scipy

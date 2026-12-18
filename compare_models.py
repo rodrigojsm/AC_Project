@@ -1,38 +1,7 @@
 """
 Comparison of all the classification models (Diabetes Risk Prediction).
 
-Generates the figures and tables that compare the classifiers and saves them in outputs/final_results/:
-
-  Tables (CSV)
-    models.csv                     feature set and hyperparameters of every model
-    cv_runs.csv                    every metric for every model in every cross-validation run (5 folds x 3 repeats)
-    cv_summary.csv                 mean, std, median and IQR of each metric over the 15 runs
-    holdout_metrics.csv            metrics on the validation and on the test set
-    sensitivity_per_class.csv      sensitivity of each class (Low, Moderate, High) on the test set
-
-  Figures (PNG)
-    cv_boxplots                    distribution of each metric over the 15 cross-validation runs (median / IQR)
-    cv_summary_heatmap             mean +/- std of every metric, models x metrics
-    f1_cv_validation_test          F1 in cross-validation, validation and test (generalization check)
-    test_confusion_matrices        confusion matrix of every model on the test set
-    test_roc_curves                one-vs-rest ROC curve of every class, one panel per model (test set)
-    test_sensitivity_per_class     sensitivity of each class on the test set
-
-The pipeline is the same as in AC_project.ipynb: 70/15/15 stratified split, preprocessing, feature
-selection / reduction and normalization, all fitted only on the training part of each fold (no data leakage).
-
-Feature set of each model (chosen in the notebook, section "Impact of feature selection and reduction"):
-  KW   the 10 features selected with Kruskal-Wallis (redundant ones removed) - used by most models
-  LDA  the 2 LDA components computed from all the features - used only where it improved the cross-validation
-       F1 by clearly more than one standard deviation (> 0.015): kNN, Euclidean MDC and Decision Tree
-The hyperparameters were tuned in the notebook with the cross-validation F1 score, for the feature set used;
-if you tune a model again, update MODEL_SPECS below. The feature set is shown in the name of every model and in
-models.csv.
-
-To add a model, add one line to MODEL_SPECS. It only needs fit, predict and
-predict_proba.
-
-Usage:  python compare_models.py
+Generates the figures and tables that compare the classifiers and saves them in outputs/final_results/.
 
 Use of Generative AI: this script was written with the help of Claude (Anthropic), based on the code of
 AC_project.ipynb, and reviewed by the authors.
@@ -83,8 +52,6 @@ METRICS = ['sensitivity', 'specificity', 'precision', 'f1', 'roc_auc']
 METRIC_NAMES = {'sensitivity': 'Sensitivity', 'specificity': 'Specificity', 'precision': 'Precision',
                 'f1': 'F1 score', 'roc_auc': 'ROC-AUC'}
 
-# Colors: the 3 risk classes (same as the notebook) and the 3 data sets. Both palettes were checked for
-# colorblind separation; every series also has a different marker and the numbers are in the tables.
 CLASS_COLORS = {'Low': '#1f66c1', 'Moderate': '#d99100', 'High': '#b3202c'}
 SPLIT_STYLE = {'Cross-validation': ('#257de0', 'o'), 'Validation': ('#f47230', 's'), 'Test': ('#00b894', 'D')}
 NEUTRAL = '#44546a'
