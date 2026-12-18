@@ -1,7 +1,7 @@
 """
 Comparison of all the classification models (Diabetes Risk Prediction).
 
-Generates the figures and tables that compare the classifiers and saves them in Final_Results/:
+Generates the figures and tables that compare the classifiers and saves them in outputs/final_results/:
 
   Tables (CSV)
     models.csv                     feature set and hyperparameters of every model
@@ -75,7 +75,7 @@ N_FEATURES = 10
 CORR_THRESHOLD = 0.9
 
 DATA_FILE = 'diabetes_risk.csv'
-OUT_DIR = 'Final_Results'
+OUT_DIR = os.path.join('outputs', 'final_results')
 
 TARGET = 'diabetes_risk'
 ORDER = ['Low', 'Moderate', 'High']

@@ -9,14 +9,14 @@
    ```
 
 2. Run `exploratory_analysis.ipynb` (exploratory analysis, results in `outputs/exploratory_analysis/`).
-3. Run `AC_project.ipynb` (feature selection, reduction and classifier tuning, results in `outputs/feature_selection/`).
+3. Run `AC_project.ipynb` (feature selection, reduction and classifier tuning, results in `outputs/feature_selection_reduction/`).
 4. Run the final comparison on the test set:
 
    ```
    python compare_models.py
    ```
 
-   The figures and tables are saved in `Final_Results/`.
+   The figures and tables are saved in `outputs/final_results/`.
 
 
 ## Generative AI Disclosure
